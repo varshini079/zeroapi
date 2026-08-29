@@ -1,42 +1,83 @@
 package zeroapi.report;
 
 import zeroapi.runner.SingleTestRunner;
-import java.io.*;
-import java.util.*;
+import java.io.StringWriter;
+import java.util.Collection;
 
 public class ConsoleReporter {
+
     public void report(SingleTestRunner.RunResult r) {
-        String n = r.getTest().getName();
+        String name = r.getTest().getName();
+
         if (r.isPassed()) {
-            var x = r.getResponse();
-            System.out.printf("PASS %s (%d, %d ms)%n", n, x == null ? 0 : x.getStatusCode(),
-                    x == null ? 0 : x.getDurationMs());
+            var response = r.getResponse();
+
+            System.out.printf(
+                    "PASS %s (%d, %d ms)%n",
+                    name,
+                    response == null ? 0 : response.getStatusCode(),
+                    response == null ? 0 : response.getDurationMs()
+            );
+
         } else {
-            System.out.println("FAIL " + n);
-            for (var e : r.getErrors())
-                System.out.println("  - " + e);
+            System.out.println("CONTRACT FAILED: " + name);
+
+            for (Object error : r.getErrors()) {
+                System.out.println();
+                System.out.println(error);
+            }
+
+            System.out.println();
         }
     }
 
-    public void report(Collection<SingleTestRunner.RunResult> rs) {
-        int pass = 0;
-        for (var r : rs) {
-            report(r);
-            if (r.isPassed())
-                pass++;
+    public void report(Collection<SingleTestRunner.RunResult> results) {
+        int passed = 0;
+
+        for (SingleTestRunner.RunResult result : results) {
+            report(result);
+
+            if (result.isPassed()) {
+                passed++;
+            }
         }
-        System.out.printf("%n%d passed, %d failed%n", pass, rs.size() - pass);
+
+        System.out.printf(
+                "%n%d passed, %d failed%n",
+                passed,
+                results.size() - passed
+        );
     }
 
-    public static String format(Collection<SingleTestRunner.RunResult> rs) {
-        StringWriter w = new StringWriter();
-        int p = 0;
-        for (var r : rs) {
-            if (r.isPassed())
-                p++;
-            w.append(r.isPassed() ? "PASS " : "FAIL ").append(r.getTest().getName()).append('\n');
+    public static String format(Collection<SingleTestRunner.RunResult> results) {
+        StringWriter writer = new StringWriter();
+        int passed = 0;
+
+        for (SingleTestRunner.RunResult result : results) {
+
+            if (result.isPassed()) {
+                passed++;
+
+                writer.append("PASS ")
+                        .append(result.getTest().getName())
+                        .append('\n');
+
+            } else {
+                writer.append("CONTRACT FAILED\n");
+
+                for (Object error : result.getErrors()) {
+                    writer.append(String.valueOf(error))
+                            .append("\n\n");
+                }
+            }
         }
-        w.append(p + " passed, " + (rs.size() - p) + " failed");
-        return w.toString();
+
+        writer.append(String.format(
+                "%d passed, %d failed",
+                passed,
+                results.size() - passed
+        ));
+
+        return writer.toString();
     }
 }

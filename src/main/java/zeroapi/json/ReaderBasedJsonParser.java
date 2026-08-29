@@ -22,11 +22,14 @@ public class ReaderBasedJsonParser extends ParserBase {
         }
         this.source = json;
         this.index = 0;
-        dupDetector.reset();
+        // dupDetector.reset();
+        if (source.isBlank()) {
+            throw new JsonParseException("File is empty", 0, source);
+        }
         Object value = readValue();
         skipWhitespace();
         if (index != source.length()) {
-            throw new JsonParseException("Unexpected trailing content", index);
+            throw new JsonParseException("Unexpected trailing content", index, source);
         }
         return value;
     }
@@ -45,7 +48,7 @@ public class ReaderBasedJsonParser extends ParserBase {
     private Object readValue() {
         skipWhitespace();
         if (index >= source.length()) {
-            throw new JsonParseException("Unexpected end of input", index);
+            throw new JsonParseException("Unexpected end of input", index, source);
         }
         char ch = source.charAt(index);
         return switch (ch) {
@@ -60,29 +63,40 @@ public class ReaderBasedJsonParser extends ParserBase {
     }
 
     private Map<String, Object> readObject() {
-        Map<String, Object> object = new LinkedHashMap<>();
-        expect('{');
+    Map<String, Object> object = new LinkedHashMap<>();
+    DupDetector objectDupDetector = new DupDetector();
+
+    expect('{');
+    skipWhitespace();
+
+    if (peek('}')) {
+        return object;
+    }
+
+    while (true) {
         skipWhitespace();
+        String key = readString();
+        skipWhitespace();
+        expect(':');
+
+        if (!objectDupDetector.accept(key)) {
+            throw new JsonParseException(
+                "Duplicate key: " + key, index, source
+            );
+        }
+
+        Object value = readValue();
+        object.put(key, value);
+
+        skipWhitespace();
+
         if (peek('}')) {
             return object;
         }
-        while (true) {
-            skipWhitespace();
-            String key = readString();
-            skipWhitespace();
-            expect(':');
-            if (!dupDetector.accept(key)) {
-                throw new JsonParseException("Duplicate key: " + key, index);
-            }
-            Object value = readValue();
-            object.put(key, value);
-            skipWhitespace();
-            if (peek('}')) {
-                return object;
-            }
-            expect(',');
-        }
+
+        expect(',');
     }
+}
 
     private List<Object> readArray() {
         List<Object> array = new ArrayList<>();
@@ -111,7 +125,7 @@ public class ReaderBasedJsonParser extends ParserBase {
             }
             if (c == '\\') {
                 if (index >= source.length()) {
-                    throw new JsonParseException("Unterminated escape sequence", index);
+                    throw new JsonParseException("Unterminated escape sequence", index, source);
                 }
                 char esc = source.charAt(index++);
                 switch (esc) {
@@ -125,26 +139,26 @@ public class ReaderBasedJsonParser extends ParserBase {
                     case 't' -> sb.append('\t');
                     case 'u' -> {
                         if (index + 4 > source.length()) {
-                            throw new JsonParseException("Invalid unicode escape", index);
+                            throw new JsonParseException("Invalid unicode escape", index, source);
                         }
                         String hex = source.substring(index, index + 4);
                         try {
                             sb.append((char) Integer.parseInt(hex, 16));
                         } catch (NumberFormatException ex) {
-                            throw new JsonParseException("Invalid unicode escape: " + hex, index);
+                            throw new JsonParseException("Invalid unicode escape: " + hex, index, source);
                         }
                         index += 4;
                     }
-                    default -> throw new JsonParseException("Invalid escape sequence: \\" + esc, index);
+                    default -> throw new JsonParseException("Invalid escape sequence: \\" + esc, index, source);
                 }
             } else {
                 if (c < 0x20) {
-                    throw new JsonParseException("Invalid control character", index);
+                    throw new JsonParseException("Invalid control character", index, source);
                 }
                 sb.append(c);
             }
         }
-        throw new JsonParseException("Unterminated string", index);
+        throw new JsonParseException("Unterminated string", index, source);
     }
 
     private Object readNumber() {
@@ -153,20 +167,20 @@ public class ReaderBasedJsonParser extends ParserBase {
             index++;
         }
         if (index >= source.length()) {
-            throw new JsonParseException("Invalid number", start);
+            throw new JsonParseException("Invalid number", start, source);
         }
         StringBuilder number = new StringBuilder();
         while (index < source.length() && Character.isDigit(source.charAt(index))) {
             number.append(source.charAt(index++));
         }
         if (source.charAt(index - 1) == '0' && number.length() > 1) {
-            throw new JsonParseException("Leading zero is not allowed", start);
+            throw new JsonParseException("Leading zero is not allowed", start, source);
         }
         if (peek('.')) {
             number.append('.');
             index++;
             if (index >= source.length() || !Character.isDigit(source.charAt(index))) {
-                throw new JsonParseException("Invalid decimal number", index);
+                throw new JsonParseException("Invalid decimal number", index, source);
             }
             while (index < source.length() && Character.isDigit(source.charAt(index))) {
                 number.append(source.charAt(index++));
@@ -178,7 +192,7 @@ public class ReaderBasedJsonParser extends ParserBase {
                 number.append(source.charAt(index++));
             }
             if (index >= source.length() || !Character.isDigit(source.charAt(index))) {
-                throw new JsonParseException("Invalid exponent number", index);
+                throw new JsonParseException("Invalid exponent number", index, source);
             }
             while (index < source.length() && Character.isDigit(source.charAt(index))) {
                 number.append(source.charAt(index++));
@@ -186,14 +200,14 @@ public class ReaderBasedJsonParser extends ParserBase {
         }
         String token = source.substring(start, index);
         if (token.equals("-")) {
-            throw new JsonParseException("Invalid number", start);
+            throw new JsonParseException("Invalid number", start, source);
         }
         return ParserBase.parseNumberToken(token);
     }
 
     private Object readLiteral(String literal, Object value) {
         if (!source.startsWith(literal, index)) {
-            throw new JsonParseException("Invalid literal: " + literal, index);
+            throw new JsonParseException("Invalid literal: " + literal, index, source);
         }
         index += literal.length();
         return value;
@@ -219,7 +233,7 @@ public class ReaderBasedJsonParser extends ParserBase {
     private void expect(char expected) {
         skipWhitespace();
         if (index >= source.length() || source.charAt(index) != expected) {
-            throw new JsonParseException("Expected '" + expected + "'", index);
+            throw new JsonParseException("Expected '" + expected + "'", index, source);
         }
         index++;
     }

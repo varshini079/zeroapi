@@ -8,7 +8,7 @@ public class ContractConfig {
     private Map<String, String> requiredRequestHeaders = new LinkedHashMap<>(),
             expectedResponseHeaders = new LinkedHashMap<>();
     private Object expectedBody;
-    private boolean strictSchema;
+    private boolean strictSchema = true;
 
     public Set<Integer> getExpectedStatuses() {
         return expectedStatuses;

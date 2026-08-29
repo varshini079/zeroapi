@@ -32,7 +32,7 @@ public final class SchemaRegistry {
         Files.createDirectories(targetDir);
         Path target = targetDir.resolve("schemas.json");
         Map<String, Object> existing = load();
-        Map<String, Object> incoming = JsonParser.parseObject(Files.readString(source));
+        Map<String, Object> incoming = readJsonObjectOrEmpty(source, "Schema file is empty");
         existing.putAll(incoming);
         Files.writeString(target, JsonWriter.pretty(existing));
         System.out.println("Registered schema file: " + target);
@@ -42,7 +42,14 @@ public final class SchemaRegistry {
         Path p = projectSchemaFile();
         if (!Files.isRegularFile(p))
             return new LinkedHashMap<>();
-        return JsonParser.parseObject(Files.readString(p));
+        return readJsonObjectOrEmpty(p, "Registry file is empty");
+    }
+
+    private static Map<String, Object> readJsonObjectOrEmpty(Path jsonFile, String emptyMessage) throws IOException {
+        String text = Files.readString(jsonFile);
+        if (text == null || text.isBlank())
+            throw new IOException(emptyMessage + ": " + jsonFile);
+        return JsonParser.parseObject(text);
     }
 
     public static void save(Map<String, Object> registry) throws IOException {
@@ -90,13 +97,33 @@ public final class SchemaRegistry {
         }
     }
 
+    public static Map<String, Object> getSchemaForRequest(String requestId) throws IOException {
+        if (requestId == null || requestId.isBlank())
+            return null;
+        Map<String, Object> registry = load();
+        Object entry = registry.get(requestId);
+        if (entry instanceof Map<?, ?> map) {
+            Map<String, Object> schemaEntry = cast(map);
+            if (isSchemaLike(schemaEntry))
+                return schemaEntry;
+            if (schemaEntry.containsKey("responseSchema") && schemaEntry.get("responseSchema") instanceof Map<?, ?> response)
+                return cast(response);
+            if (schemaEntry.containsKey("requestSchema") && schemaEntry.get("requestSchema") instanceof Map<?, ?> request)
+                return cast(request);
+        }
+        return null;
+    }
+
     public static void saveSchemaForRequest(String requestId, Map<String, Object> schema) throws IOException {
         if (requestId == null || requestId.isBlank())
             throw new IllegalArgumentException("REQUEST-ID is required");
+        if (schema == null || schema.isEmpty())
+            throw new IllegalArgumentException("Schema is empty for request: " + requestId);
+
         Map<String, Object> registry = load();
         Map<String, Object> entry = new LinkedHashMap<>();
-        if (schema.containsKey("type") || schema.containsKey("properties") || schema.containsKey("items") || schema.containsKey("required")) {
-            entry.put("responseSchema", schema);
+        if (isSchemaLike(schema)) {
+            entry.putAll(schema);
         } else if (schema.containsKey("requestSchema") || schema.containsKey("responseSchema")) {
             entry.putAll(schema);
         } else {
@@ -106,7 +133,6 @@ public final class SchemaRegistry {
         save(registry);
     }
 
-    @SuppressWarnings("unchecked")
     private static Map<String, Object> cast(Map<?, ?> map) {
         Map<String, Object> out = new LinkedHashMap<>();
         for (Map.Entry<?, ?> e : map.entrySet())

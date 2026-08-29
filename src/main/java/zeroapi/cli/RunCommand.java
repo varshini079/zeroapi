@@ -28,7 +28,7 @@ public class RunCommand {
             } else {
                 Path p = Path.of(target);
                 if (!Files.isRegularFile(p))
-                    throw new java.io.FileNotFoundException("Test file not found: " + p);
+                    throw new java.io.FileNotFoundException(missingFileMessage(p));
                 tests = looksLikeCollection(p) ? CollectionLoader.load(p)
                         : List.of(TestFileLoader.load(p));
             }
@@ -53,6 +53,27 @@ public class RunCommand {
             System.err.println("Error: " + e.getMessage());
             return 2;
         }
+    }
+
+    private String missingFileMessage(Path p) {
+        String original = "Test file not found: " + p;
+        String fileName = p.getFileName() == null ? "" : p.getFileName().toString();
+        if (fileName.isBlank())
+            return original;
+
+        String stem = stripExtension(fileName);
+        if (!stem.isBlank() && !stem.endsWith("-test")) {
+            Path hint = p.getParent() == null ? Path.of(stem + "-test.json") : p.getParent().resolve(stem + "-test.json");
+            String usage = "Create the matching test file first, for example: " + hint + ". Then run: zeroapi run " + p;
+            return original + ". " + usage;
+        }
+
+        return original + ". Create the file first and make sure the path is correct.";
+    }
+
+    private String stripExtension(String fileName) {
+        int dot = fileName.lastIndexOf('.');
+        return dot > 0 ? fileName.substring(0, dot) : fileName;
     }
 
     private boolean looksLikeCollection(Path p) throws Exception {

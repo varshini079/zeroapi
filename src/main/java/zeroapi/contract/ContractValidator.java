@@ -25,8 +25,11 @@ public class ContractValidator {
                 e.add(new ValidationError("request.headers." + h.getKey(), "Header value does not match", "header",
                         h.getValue(), got));
         }
-        if (c.getRequestSchema() != null)
+        if (c.getRequestSchema() != null) {
             e.addAll(validateSchema(r.getBody(), c.getRequestSchema(), "request.body"));
+            if (c.isStrictSchema())
+                e.addAll(unexpectedProperties(r.getBody(), c.getRequestSchema(), "request.body"));
+        }
         return e;
     }
 

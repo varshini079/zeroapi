@@ -31,8 +31,7 @@ public final class Main {
                         + "  run collection.zero\n"
                         + "  run collection.zero --request request-3\n"
                         + "  schema add <schemas.json>\n"
-                        + "  schema generate <collection.zero> --request REQUEST-ID --expected expected.json\n"
-                        + "  schema compile <contract.zeroschema> --request REQUEST-ID\n"
+                        + "  schema generate <collection.zero> --request REQUEST-ID [--expected expected.json]\n"
                         + "  schema <test-file>");
     }
 }
