@@ -1,0 +1,14 @@
+{
+  "name": "Create User",
+  "method": "POST",
+  "url": "https://api.example.com/users",
+  "queryParams": { "source": "zeroapi" },
+  "headers": {
+    "Content-Type": "application/json",
+    "Accept": "application/json"
+  },
+  "auth": { "type": "bearer", "token": "YOUR_TOKEN" },
+  "body": { "name": "John", "email": "john@example.com" },
+  "timeout": 30,
+  "expectedStatus": 201
+}

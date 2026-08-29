@@ -1,0 +1,28 @@
+BASE_URL:
+https://api.restful-api.dev
+
+REQUEST: Create object
+Method: POST
+URL: /objects
+Headers:
+Content-Type: application/json
+Body:
+{
+   "data": {
+    "year": 2019,
+    "price": 1849.99,
+    "CPU model": "Intel Core i9",
+    "Hard disk size": "1 TB"
+  }
+}
+Expected-Status: 200
+ 
+BASE_URL:
+https://jsonplaceholder.typicode.com
+REQUEST: Create object
+Method: GET
+URL: /posts
+Headers:
+Accept: application/json 
+Expected-Status: 200
+

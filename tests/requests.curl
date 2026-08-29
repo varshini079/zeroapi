@@ -1,0 +1,2 @@
+curl -X GET https://api.restful-api.dev/objects/1
+curl -X POST https://api.restful-api.dev/objects -H "Content-Type: application/json" -d '{"name":"Apple","data":{"year":2024}}'
