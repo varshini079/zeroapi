@@ -39,12 +39,20 @@ public final class ZeroFileLoader {
 
         List<ApiTest> tests = new ArrayList<>();
         Map<String, Object> globals = new LinkedHashMap<>();
+        List<Map<String, Object>> authBlocks = new ArrayList<>();
+        globals.put("authBlocks", authBlocks);
         int i = 0;
         while (i < lines.size()) {
             String line = lines.get(i);
             if (line.startsWith("AUTH:") || line.equalsIgnoreCase("AUTH")) {
                 var parsed = parseSimpleMap(lines, i + 1, true);
-                globals.put("auth", parsed.map());
+                Map<String, Object> authConfig = parsed.map();
+                if (authConfig.isEmpty()) {
+                    i = parsed.nextIndex();
+                    continue;
+                }
+                authBlocks.add(authConfig);
+                globals.put("auth", authConfig);
                 i = parsed.nextIndex();
                 continue;
             }
@@ -169,8 +177,10 @@ public final class ZeroFileLoader {
             request.put("headers", headers);
         if (body != null)
             request.put("body", body);
-        if (auth != null && !auth.isEmpty())
-            request.put("auth", auth);
+
+        Map<String, Object> resolvedAuth = resolveAuthForRequest(auth, requestId, globals);
+        if (resolvedAuth != null && !resolvedAuth.isEmpty())
+            request.put("auth", resolvedAuth);
 
         Map<String, Object> test = new LinkedHashMap<>();
         test.put("name", requestName);
@@ -187,6 +197,61 @@ public final class ZeroFileLoader {
             parsed.setRequestId(requestName.trim());
 
         return new RequestParseResult(parsed, i);
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Map<String, Object> resolveAuthForRequest(Map<String, Object> explicitAuth, String requestId, Map<String, Object> globals) {
+        if (explicitAuth != null && !explicitAuth.isEmpty())
+            return explicitAuth;
+
+        Object o = globals.get("authBlocks");
+        if (!(o instanceof List<?> authBlocks))
+            return null;
+
+        List<Map<String, Object>> matches = new ArrayList<>();
+        List<Map<String, Object>> defaults = new ArrayList<>();
+        for (Object item : authBlocks) {
+            if (!(item instanceof Map<?, ?> m))
+                continue;
+            Map<String, Object> authConfig = (Map<String, Object>) m;
+            if (authConfig.containsKey("requestIds") && !requestIdMatches(authConfig.get("requestIds"), requestId))
+                continue;
+            if (authConfig.containsKey("requestIds"))
+                matches.add(authConfig);
+            else
+                defaults.add(authConfig);
+        }
+
+        if (!matches.isEmpty()) {
+            if (matches.size() > 1)
+                throw new IllegalArgumentException("Duplicate or conflicting authentication configuration for request ID: " + requestId);
+            return matches.get(0);
+        }
+        if (defaults.size() > 1)
+            throw new IllegalArgumentException("Duplicate or conflicting default authentication configuration for request ID: " + requestId);
+        if (defaults.size() == 1)
+            return defaults.get(0);
+        return null;
+    }
+
+    private static boolean requestIdMatches(Object requestIds, String requestId) {
+        if (requestId == null || requestId.isBlank())
+            return false;
+        if (requestIds == null)
+            return false;
+        if (requestIds instanceof Iterable<?> it) {
+            for (Object item : it) {
+                if (item != null && item.toString().trim().equalsIgnoreCase(requestId.trim()))
+                    return true;
+            }
+            return false;
+        }
+        String raw = String.valueOf(requestIds);
+        for (String candidate : raw.split(",")) {
+            if (candidate.trim().equalsIgnoreCase(requestId.trim()))
+                return true;
+        }
+        return false;
     }
 
     private static String resolveUrl(Object base, String url) {

@@ -8,27 +8,36 @@ public class ConsoleReporter {
 
     public void report(SingleTestRunner.RunResult r) {
         String name = r.getTest().getName();
+        var response = r.getResponse();
 
         if (r.isPassed()) {
-            var response = r.getResponse();
-
             System.out.printf(
                     "PASS %s (%d, %d ms)%n",
                     name,
                     response == null ? 0 : response.getStatusCode(),
                     response == null ? 0 : response.getDurationMs()
             );
-
-        } else {
-            System.out.println("CONTRACT FAILED: " + name);
-
-            for (Object error : r.getErrors()) {
-                System.out.println();
-                System.out.println(error);
-            }
-
-            System.out.println();
+            return;
         }
+
+        System.out.printf("FAIL %s (%d, %d ms)%n",
+                name,
+                response == null ? 0 : response.getStatusCode(),
+                response == null ? 0 : response.getDurationMs());
+
+        if (response != null && response.getBody() != null && !response.getBody().isBlank()) {
+            String body = response.getBody().replace("\r", "").replace("\n", " ");
+            if (body.length() > 300)
+                body = body.substring(0, 297) + "...";
+            System.out.println("Response body: " + body);
+        }
+
+        for (Object error : r.getErrors()) {
+            System.out.println();
+            System.out.println(error);
+        }
+
+        System.out.println();
     }
 
     public void report(Collection<SingleTestRunner.RunResult> results) {

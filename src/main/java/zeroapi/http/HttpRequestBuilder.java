@@ -27,8 +27,15 @@ public class HttpRequestBuilder {
         }
         HttpRequest.Builder b = HttpRequest.newBuilder(URI.create(url));
         r.getHeaders().forEach((k, v) -> b.header(vars.resolve(k), vars.resolve(v)));
-        if (r.getAuth() != null)
-            applyAuth(b, r.getAuth(), vars);
+        // if (r.getAuth() != null)
+        //     applyAuth(b, r.getAuth(), vars);
+// ADDED: Debug authentication data received from ApiRequest
+System.out.println("Auth config: " + r.getAuth());
+
+if (r.getAuth() != null) {
+    // ADDED: Apply authentication to the request
+    applyAuth(b, r.getAuth(), vars);
+}
         String body = r.getBody() == null ? null
                 : (r.getBody() instanceof String ? vars.resolve((String) r.getBody())
                         : JsonWriter.write(vars.resolveValue(r.getBody())));
@@ -37,31 +44,63 @@ public class HttpRequestBuilder {
         HttpRequest.BodyPublisher pub = body == null ? HttpRequest.BodyPublishers.noBody()
                 : HttpRequest.BodyPublishers.ofString(body, StandardCharsets.UTF_8);
         String m = r.getMethod().toUpperCase(Locale.ROOT);
-        if (m.equals("GET") || m.equals("HEAD"))
-            return b.method(m, HttpRequest.BodyPublishers.noBody()).build();
-        return b.method(m, pub).build();
-    }
+        HttpRequest request;
 
+if (m.equals("GET") || m.equals("HEAD")) {
+    request = b.method(m, HttpRequest.BodyPublishers.noBody()).build();
+} else {
+    request = b.method(m, pub).build();
+}
+
+System.out.println("Request URL: " + request.uri());
+System.out.println("Request Method: " + request.method());
+System.out.println(
+        "Authorization present: " +
+        request.headers()
+                .firstValue("Authorization")
+                .isPresent()
+);
+
+return request;
+    }
+    
     private static boolean has(Map<String, String> m, String k) {
         return m.keySet().stream().anyMatch(x -> x.equalsIgnoreCase(k));
     }
 
     @SuppressWarnings("unchecked")
     static void applyAuth(HttpRequest.Builder b, Map<String, Object> a, VariableResolver v) {
-        String t = String.valueOf(a.getOrDefault("type", "")).toLowerCase(Locale.ROOT);
+        String t = normalizeType(String.valueOf(a.getOrDefault("type", "")));
         if (t.equals("basic"))
             new BasicAuthHandler(v.resolve(String.valueOf(a.getOrDefault("username", ""))),
                     v.resolve(String.valueOf(a.getOrDefault("password", "")))).apply(b);
-        else if (t.equals("bearer") || t.equals("oauth") || t.equals("oauth2"))
-            new BearerAuthHandler(v.resolve(String.valueOf(a.getOrDefault("token", a.getOrDefault("accessToken", "")))))
-                    .apply(b);
-        else if (t.equals("api-key") || t.equals("apikey") || t.equals("api_key"))
+        else if (t.equals("bearer")) {
+            String accessToken = v.resolve(String.valueOf(a.getOrDefault("accessToken", a.getOrDefault("token", ""))));
+            if (!accessToken.isBlank())
+                new BearerAuthHandler(accessToken).apply(b);
+        } else if (isOAuthType(t)) {
+            new OAuthAuthHandler(a, v).apply(b);
+        } else if (t.equals("apikey"))
             new ApiKeyAuthHandler(String.valueOf(a.getOrDefault("name", a.getOrDefault("key", "X-API-Key"))),
                     v.resolve(String.valueOf(a.getOrDefault("value", "")))).apply(b);
         else if (a.containsKey("header"))
             b.header(String.valueOf(a.get("header")), v.resolve(String.valueOf(a.getOrDefault("value", ""))));
         else if (a.containsKey("key"))
             b.header(String.valueOf(a.get("key")), v.resolve(String.valueOf(a.getOrDefault("value", ""))));
+    }
+
+    private static String normalizeType(String type) {
+        if (type == null)
+            return "";
+        return type.trim().toLowerCase(Locale.ROOT)
+                .replace(" ", "")
+                .replace("_", "")
+                .replace("-", "")
+                .replace(".", "");
+    }
+
+    private static boolean isOAuthType(String type) {
+        return "oauth".equals(type) || "oauth2".equals(type) || "oauth20".equals(type);
     }
 
     static String enc(String s) {

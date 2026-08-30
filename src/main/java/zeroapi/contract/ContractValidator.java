@@ -37,9 +37,16 @@ public class ContractValidator {
         List<ValidationError> e = new ArrayList<>();
         if (c == null)
             return e;
-        if (!c.getExpectedStatuses().isEmpty() && !c.getExpectedStatuses().contains(r.getStatusCode()))
+        if (r != null && c.getExpectedStatuses().isEmpty()) {
+            if (r.getStatusCode() < 200 || r.getStatusCode() >= 300)
+                e.add(new ValidationError("response.status", "Unexpected response status", "status",
+                        "2xx", r.getStatusCode()));
+        } else if (r != null && !c.getExpectedStatuses().isEmpty() && !c.getExpectedStatuses().contains(r.getStatusCode())) {
             e.add(new ValidationError("response.status", "Unexpected response status", "status",
                     c.getExpectedStatuses(), r.getStatusCode()));
+        }
+        if (r == null)
+            return e;
         for (var h : c.getExpectedResponseHeaders().entrySet()) {
             String got = r.header(h.getKey());
             if (got == null)

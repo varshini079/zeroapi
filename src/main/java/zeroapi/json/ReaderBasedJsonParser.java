@@ -173,7 +173,7 @@ public class ReaderBasedJsonParser extends ParserBase {
         while (index < source.length() && Character.isDigit(source.charAt(index))) {
             number.append(source.charAt(index++));
         }
-        if (source.charAt(index - 1) == '0' && number.length() > 1) {
+        if (number.length() > 1 && number.charAt(0) == '0') {
             throw new JsonParseException("Leading zero is not allowed", start, source);
         }
         if (peek('.')) {
