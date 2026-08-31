@@ -175,9 +175,9 @@ URL: /users/1
 ```
 Supported input:
 
-.JSON  --> single request 
-.zero  --> a single request or multiple requests wit .zero extension
-curl   --> a single request  directly attac or multiple requests .curl extension
+.JSON  --> single request                                     
+.zero  --> a single request or multiple requests with .zero extension                                              
+.curl   --> a single request  directly attac or multiple requests .curl extension                              
 
 For complete `.zero` formats and authentication configurations, refer to the **`examples/`** folder.
 
