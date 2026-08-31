@@ -1,0 +1,33 @@
+BASE_URL:
+https://reqres.in
+REQUEST: Create object new
+REQUEST-ID: request-215
+Method: POST
+URL: /api/users
+Headers:
+Content-Type: application/json
+Body:
+{
+  "name": "morpheus",
+  "job": "leader"
+}
+
+Expected-Status: 201
+
+REQUEST: Register user
+REQUEST-ID: request-177
+Method: POST
+URL: /api/register
+Headers:
+Content-Type: application/json
+Body:
+{
+  "email": "eve.holt@reqres.in",
+  "password": "pistol"
+}
+
+Expected-Status: 200
+/api/register
+
+
+ 

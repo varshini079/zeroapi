@@ -1,0 +1,9 @@
+BASE_URL: https://sandbox.api.video
+AUTH:
+    type: basic
+    username: value
+    password: 
+REQUEST: get-sandox
+REQUEST-ID: basic
+Method: GET
+URL: /videos       

@@ -1,7 +1,7 @@
-BASE_URL:
-https://api.restful-api.dev
+BASE_URL:https://api.restful-api.dev
+REQUEST: Create object 52
+REQUEST-ID: user1
 
-REQUEST: Create object
 Method: POST
 URL: /objects
 Headers:
@@ -17,11 +17,10 @@ Body:
 }
 Expected-Status: 200
  
-BASE_URL:
-https://jsonplaceholder.typicode.com
-REQUEST: Create object
+REQUEST: Create object 50
+REQUEST-ID: user11 
 Method: GET
-URL: /posts
+URL: https://jsonplaceholder.typicode.com
 Headers:
 Accept: application/json 
 Expected-Status: 200

@@ -7,7 +7,7 @@ build:
     $(MVN) -q -DskipTests package
 
 run:
-    $(JAVA) -jar target/zeroapi-1.0.0.jar run tests/rfres1.zero
+    $(JAVA) -jar target/zeroapi-1.0.0.jar run tests/<file-name>.zero
 
 test:
     $(MVN) -q test

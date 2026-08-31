@@ -11,7 +11,7 @@ OAuth2 is implemented as a token-based auth flow and supports 3 grant types:
 
 - `client_credentials`
 - `refresh_token`
-- `authorization_code`
+- `authorization_code` +
 
 ## Required fields by type
 

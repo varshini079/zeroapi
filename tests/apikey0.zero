@@ -1,0 +1,15 @@
+BASE_URL:https://sandbox.api.video
+AUTH:
+  type: apikey
+  name: Authorization
+REQUEST: Create new
+REQUEST-ID: request-apikey
+Method: POST
+URL: /auth/refresh
+Headers: 
+    Content-Type: application/json
+Body: 
+   {
+     "refreshToken": "{{API_KEY}}"
+    }
+  

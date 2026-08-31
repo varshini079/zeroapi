@@ -1,0 +1,11 @@
+BASE_URL: https://gorest.co.in/public/v2
+
+AUTH:
+  type: bearer
+  token: "3105bc9077064814f224cf36bb4a12a2817bf11000b098a85ced52a121b6121b"
+
+
+REQUEST: get-users
+REQUEST-ID: bearer2
+Method: GET
+URL: /users

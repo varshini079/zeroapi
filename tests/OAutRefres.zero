@@ -1,0 +1,12 @@
+BASE_URL: https://dev-fwuwvpdvqvabztak.us.auth0.com
+
+AUTH:
+  type: oauth2
+  grantType: refresh_token
+  tokenUrl: https://dev-fwuwvpdvqvabztak.us.auth0.com/oauth/token
+  clientId: zv8tDuNhhXol6R4zeqMzRSR0kG0pdsII
+  refresh_token: {{OAUTH_REFRESH_TOKEN}}
+REQUEST: get-profile
+REQUEST-ID: get-profile
+Method: POST
+URL: /userinfo

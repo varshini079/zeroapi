@@ -1,0 +1,14 @@
+BASE_URL:https://ws.api.video
+REQUEST: Create object
+REQUEST-ID: request-apikey1
+Method: POST
+URL: /auth/api-key
+Headers: 
+    Accept: application/json
+    Content-Type: application/json
+Body:
+   {
+      "apiKey": "value"
+    }
+  
+      

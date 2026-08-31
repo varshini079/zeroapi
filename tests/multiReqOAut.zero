@@ -1,0 +1,39 @@
+AUTH:
+  type: oauth2
+  grantType: authorization_code
+  tokenUrl: https://github.com/login/oauth/access_token
+  clientId:  {{GITHUB_CLIENT_ID}} 
+  clientSecret: {{GITHUB_CLIENT_SECRET}} 
+  authorizationUrl: https://github.com/login/oauth/authorize
+  redirectUri: http://localhost:8081/callback
+  scope: read:user
+
+
+BASE_URL:
+https://jsonplaceholder.typicode.com
+REQUEST: Create object
+REQUEST-ID: request-25
+Method: GET
+URL: /posts
+Headers:
+Accept: application/json 
+Expected-Status: 200 
+
+REQUEST: Create object failing
+REQUEST-ID: request-3
+
+Method: POST 
+URL: https://reqbin.com/echo/post/json
+Headers:
+
+ Content-Type: application/json
+ Body:
+{
+ 
+   "Id": 78912,
+  "Customer": "Jason Sweet",
+  "Quantity": 1,
+  "Price": 18.00
+}
+
+ 

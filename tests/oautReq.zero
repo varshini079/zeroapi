@@ -1,0 +1,15 @@
+BASE_URL: https://api.spotify.com/v1
+
+AUTH:
+type: oauth2
+grantType: authorization_code
+authorizationUrl: https://accounts.spotify.com/authorize
+tokenUrl: https://accounts.spotify.com/api/token
+clientId: {{value}} 
+clientSecret: {{value-1}}
+redirectUri: http://127.0.0.1:8081/callback
+scope: user-read-private user-read-email
+
+REQUEST: get-profile
+Method: GET
+URL: /me
