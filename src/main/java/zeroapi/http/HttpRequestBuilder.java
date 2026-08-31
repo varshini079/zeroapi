@@ -4,6 +4,7 @@ import zeroapi.auth.*;
 import zeroapi.environment.VariableResolver;
 import zeroapi.json.JsonWriter;
 import zeroapi.model.ApiRequest;
+import zeroapi.model.TimeoutConfig;
 import java.net.*;
 import java.net.http.*;
 import java.nio.charset.StandardCharsets;
@@ -11,10 +12,14 @@ import java.util.*;
 
 public class HttpRequestBuilder {
     public HttpRequest build(ApiRequest r) {
-        return build(r, new VariableResolver());
+        return build(r, new VariableResolver(), r.getTimeout());
     }
 
     public HttpRequest build(ApiRequest r, VariableResolver vars) {
+        return build(r, vars, r.getTimeout());
+    }
+
+    public HttpRequest build(ApiRequest r, VariableResolver vars, TimeoutConfig timeout) {
         String url = vars.resolve(r.getUrl());
         for (var e : r.getPathParams().entrySet()) {
             String v = enc(vars.resolve(e.getValue()));
@@ -26,16 +31,13 @@ public class HttpRequestBuilder {
             url += (url.contains("?") ? "&" : "?") + q;
         }
         HttpRequest.Builder b = HttpRequest.newBuilder(URI.create(url));
+        if (timeout != null && !timeout.isInfinite()) {
+            b.timeout(timeout.toDuration());
+        }
         r.getHeaders().forEach((k, v) -> b.header(vars.resolve(k), vars.resolve(v)));
-        // if (r.getAuth() != null)
-        //     applyAuth(b, r.getAuth(), vars);
-// ADDED: Debug authentication data received from ApiRequest
-System.out.println("Auth config: " + r.getAuth());
-
-if (r.getAuth() != null) {
-    // ADDED: Apply authentication to the request
-    applyAuth(b, r.getAuth(), vars);
-}
+        if (r.getAuth() != null) {
+            applyAuth(b, r.getAuth(), vars);
+        }
         String body = r.getBody() == null ? null
                 : (r.getBody() instanceof String ? vars.resolve((String) r.getBody())
                         : JsonWriter.write(vars.resolveValue(r.getBody())));
@@ -43,27 +45,21 @@ if (r.getAuth() != null) {
             b.header("Content-Type", "application/json");
         HttpRequest.BodyPublisher pub = body == null ? HttpRequest.BodyPublishers.noBody()
                 : HttpRequest.BodyPublishers.ofString(body, StandardCharsets.UTF_8);
-        String m = r.getMethod().toUpperCase(Locale.ROOT);
-        HttpRequest request;
-
-if (m.equals("GET") || m.equals("HEAD")) {
-    request = b.method(m, HttpRequest.BodyPublishers.noBody()).build();
-} else {
-    request = b.method(m, pub).build();
-}
-
-System.out.println("Request URL: " + request.uri());
-System.out.println("Request Method: " + request.method());
-System.out.println(
-        "Authorization present: " +
-        request.headers()
-                .firstValue("Authorization")
-                .isPresent()
-);
-
-return request;
+        String m = normalizeMethod(r.getMethod());
+        if (m.equals("GET") || m.equals("HEAD")) {
+            return b.method(m, HttpRequest.BodyPublishers.noBody()).build();
+        }
+        return b.method(m, pub).build();
     }
-    
+
+    private static String normalizeMethod(String method) {
+        if (method == null) {
+            return "GET";
+        }
+        String normalized = method.trim();
+        return normalized.isEmpty() ? "GET" : normalized.toUpperCase(Locale.ROOT);
+    }
+
     private static boolean has(Map<String, String> m, String k) {
         return m.keySet().stream().anyMatch(x -> x.equalsIgnoreCase(k));
     }

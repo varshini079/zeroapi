@@ -1,0 +1,18 @@
+BASE_URL: https://api.example.com
+
+AUTH:
+  type: oauth2
+  grantType: refresh_token
+  tokenUrl: https://auth.example.com/oauth/token
+  clientId: {{CLIENT_ID}}
+  clientSecret: {{CLIENT_SECRET}}
+  refreshToken: {{REFRESH_TOKEN}}
+  scope: read:users write:users
+
+REQUEST: get-user-profile
+REQUEST-ID: get-user-profile
+Method: GET
+URL: /profile
+Headers:
+  Accept: application/json
+Expected-Status: 200

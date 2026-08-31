@@ -56,15 +56,6 @@ public class ContractValidator {
                 e.add(new ValidationError("response.headers." + h.getKey(), "Response header does not match", "header",
                         h.getValue(), got));
         }
-        Object body = r.json();
-        if (c.getResponseSchema() != null) {
-            e.addAll(validateSchema(body, c.getResponseSchema(), "response.body"));
-            if (c.isStrictSchema())
-                e.addAll(unexpectedProperties(body, c.getResponseSchema(), "response.body"));
-        }
-        if (c.getExpectedBody() != null && !Objects.equals(c.getExpectedBody(), body))
-            e.add(new ValidationError("response.body", "Response body does not match expected body", "body",
-                    c.getExpectedBody(), body));
         return e;
     }
 

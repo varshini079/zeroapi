@@ -44,6 +44,8 @@ public final class TestFileLoader {
             t.setRequestId(requestId);
         else if (m.get("request") instanceof Map<?, ?> rm && rm.containsKey("requestId"))
             t.setRequestId(String.valueOf(rm.get("requestId")));
+        if (m.containsKey("timeout"))
+            t.setTimeout(String.valueOf(m.get("timeout")));
         Map<String, Object> rm = map(m.get("request"));
         if (rm.isEmpty())
             rm = m;
@@ -75,20 +77,10 @@ public final class TestFileLoader {
             r.setBody(m.get("body"));
         if (m.get("auth") instanceof Map<?, ?> a)
             r.setAuth((Map<String, Object>) a);
+        if (m.containsKey("timeout"))
+            r.setTimeout(String.valueOf(m.get("timeout")));
         return r;
     }
-
-    // private static void copyHeaders(Object headersValue, Map<String, String> target) {
-    //     if (headersValue instanceof Map<?, ?> map) {
-    //         copyStrings(map, target);
-    //     } else if (headersValue instanceof Iterable<?> list) {
-    //         for (Object item : list) {
-    //             if (item instanceof Map<?, ?> mapItem) {
-    //                 copyStrings(mapItem, target);
-    //             }
-    //         }
-    //     }
-    // }
 
     static ContractConfig contract(Map<String, Object> m) {
         ContractConfig c = new ContractConfig();

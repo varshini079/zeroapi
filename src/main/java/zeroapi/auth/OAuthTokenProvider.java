@@ -8,8 +8,13 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
@@ -144,6 +149,24 @@ public final class OAuthTokenProvider {
         return new OAuthToken(accessToken, tokenType, refreshToken, expiresInMillis);
     }
 
+    public static void rememberRefreshToken(Map<String, Object> config, VariableResolver resolver, String refreshToken) {
+        if (refreshToken == null || refreshToken.isBlank()) {
+            return;
+        }
+
+        String saved = refreshToken.trim();
+        if (resolver != null) {
+            resolver.put("OAUTH_REFRESH_TOKEN", saved);
+        }
+        if (config != null) {
+            config.put("refreshToken", saved);
+            config.put("refresh_token", saved);
+            config.put("OAUTH_REFRESH_TOKEN", saved);
+            saveRefreshTokenToEnv(saved);
+        }
+
+    }
+
     public static String normalizeGrantType(String grantType) {
         if (grantType == null)
             return "";
@@ -156,4 +179,43 @@ public final class OAuthTokenProvider {
             return "authorization_code";
         return normalized;
     }
+    public static void saveRefreshTokenToEnv(String refreshToken) {
+    if (refreshToken == null || refreshToken.isBlank()) {
+        return;
+    }
+
+    Path envFile = Path.of(".env");
+
+    try {
+        List<String> lines = Files.exists(envFile)
+                ? Files.readAllLines(envFile)
+                : new ArrayList<>();
+
+        String entry = "OAUTH_REFRESH_TOKEN=" + refreshToken.trim();
+
+        boolean updated = false;
+
+        for (int i = 0; i < lines.size(); i++) {
+            if (lines.get(i).startsWith("OAUTH_REFRESH_TOKEN=")) {
+                lines.set(i, entry);
+                updated = true;
+                break;
+            }
+        }
+
+        if (!updated) {
+            lines.add(entry);
+        }
+
+        Files.write(
+                envFile,
+                lines,
+                StandardOpenOption.CREATE,
+                StandardOpenOption.TRUNCATE_EXISTING
+        );
+
+    } catch (Exception e) {
+        throw new IllegalStateException("Failed to save refresh token to .env.", e);
+    }
+}
 }

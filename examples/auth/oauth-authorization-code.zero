@@ -1,0 +1,20 @@
+BASE_URL: https://api.example.com
+
+AUTH:
+  type: oauth2
+  grantType: authorization_code
+  authorizationUrl: https://auth.example.com/authorize
+  tokenUrl: https://auth.example.com/oauth/token
+  clientId: {{CLIENT_ID}}
+  clientSecret: {{CLIENT_SECRET}}
+  redirectUri: http://127.0.0.1:8081/callback
+  scope: openid profile email offline_access
+  usePkce: true
+
+REQUEST: get-dashboard
+REQUEST-ID: get-dashboard
+Method: GET
+URL: /dashboard
+Headers:
+  Accept: application/json
+Expected-Status: 200

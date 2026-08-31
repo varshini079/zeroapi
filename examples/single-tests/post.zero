@@ -1,0 +1,16 @@
+BASE_URL: https://jsonplaceholder.typicode.com
+
+REQUEST: create-user
+REQUEST-ID: create-user
+Method: POST
+URL: /users
+Headers:
+  Content-Type: application/json
+  Accept: application/json
+Body:
+{
+  "name": "Alice",
+  "username": "alice",
+  "email": "alice@example.com"
+}
+Expected-Status: 201

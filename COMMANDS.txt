@@ -1,0 +1,216 @@
+ZeroAPI command reference
+
+Project overview:
+ZeroAPI is a dependency-free API contract runner for Java 21. It executes API tests from curl commands, single JSON test files, or .zero collection files, validates responses, and can generate or merge JSON schemas for requests.
+
+Command format:
+zeroapi
+zeroapi run <file|curl-command> [OPTIONS]
+zeroapi schema <subcommand> [OPTIONS]
+
+Usage: run <file|curl-command> [OPTIONS]
+Options:
+  --env file              : Load environment variables from a file
+  --request REQUEST-ID    : Run a specific request by ID or name
+  --timeout <ms|30s|2m>  : Set timeout (milliseconds, seconds, or minutes)
+  --fail-fast             : Stop on first failure
+  --quiet / --silent      : Suppress verbose output
+  --verbose               : Show detailed output
+
+Examples:
+  run collection.zero
+  run collection.zero --request request-3
+  run collection.zero --quiet
+  run collection.zero --verbose
+  run collection.zero --timeout 5000
+  run collection.zero --fail-fast
+  run "curl -X GET https://api.example.com/users"
+
+Usage: schema <subcommand> [OPTIONS]
+Subcommands:
+  schema <test-file>
+  schema add <schema-file> [--request REQUEST-ID]
+  schema generate <collection.zero> --request REQUEST-ID
+  schema validate <collection.zero> --request REQUEST-ID
+  schema remove --request REQUEST-ID
+
+Command map:
+
+1) zeroapi
+   Action: Show CLI usage summary.
+   Parameters: none.
+   Result: Prints available commands and examples.
+
+2) zeroapi run <file|curl-command> [OPTIONS]
+   Action: Run API tests.
+   Parameters:
+   - <file|curl-command> = a test file (.json, .zero, .curl) or an inline curl command such as "curl -X GET https://api.example.com/users"
+   - --env file = optional environment file containing variables used in the request
+   - --request REQUEST-ID = optional request ID to run only one request from a collection
+   - --timeout <ms|30s|2m> = optional timeout in milliseconds, seconds, or minutes
+   - --fail-fast = stop execution after the first failing request
+   - --quiet / --silent = compact summary output for CI or quick checks
+   - --verbose = full request/response details with masked secrets and pretty-printed JSON
+   Result: Loads tests, applies matching schemas if available, executes them, and prints pass/fail results with detailed response information.
+
+3) zeroapi schema <test-file>
+   Action: Generate a JSON schema from a single request/test file.
+   Parameters:
+   - <test-file> = one test file containing an API request body
+   Result: Infers the schema from the request body and prints it. If the test has a request ID, it saves the schema into the project schema registry.
+
+4) zeroapi schema add <schema-file> [--request REQUEST-ID]
+   Action: Import one schema file or a registry keyed by request ID.
+   Parameters:
+   - <schema-file> = a JSON schema file, or a registry object keyed by request IDs
+   - --request REQUEST-ID = optional single-request import target
+   Result: Saves the schema under the matching request ID inside the project schema registry.
+
+5) zeroapi schema generate <collection.zero> --request REQUEST-ID
+   Action: Generate a schema for one request in a collection.
+   Parameters:
+   - <collection.zero> = the collection file containing the request
+   - --request REQUEST-ID = required request name or ID to select the request
+   Result: Generates a schema for that request and saves it under the matching request ID in the project schema folder.
+
+6) zeroapi schema validate <collection.zero> --request REQUEST-ID
+   Action: Validate request bodies against the stored schema.
+   Parameters:
+   - <collection.zero> = the collection file containing the requests
+   - --request REQUEST-ID = one or more request IDs, or --all to validate each request in the file
+   Result: Prints PASS/FAIL summaries and exits non-zero when validation fails.
+
+7) zeroapi schema remove --request REQUEST-ID
+   Action: Remove the schema file associated with a request.
+   Parameters:
+   - --request REQUEST-ID = request ID whose schema should be deleted
+   Result: Deletes the schema from the project schema registry if it exists.
+
+Examples:
+- zeroapi run "curl -X GET https://api.example.com/users"
+- zeroapi run collection.zero
+- zeroapi run collection.zero --request request-3
+- zeroapi run tests/users.json --env environments/dev.env
+- zeroapi schema tests/user-test.json
+- zeroapi schema add schemas/schemas.json
+- zeroapi schema generate collection.zero --request request-3
+- zeroapi schema validate requests.zero --request req-1
+- zeroapi schema remove --request req-1
+
+Notes:
+- The tool supports two main top-level commands: run and schema.
+- Files can be plain test files, curl files, or .zero collection files.
+- Environment variables can be loaded from a .env file and injected during execution.
+- Matching schemas are applied automatically to requests when their request IDs match.
+
+Authentication reference
+========================
+
+Do not commit real secrets or access tokens. Use an environment file or
+PowerShell environment variables and reference them as {{NAME}}.
+
+API key:
+
+    AUTH:
+      type: api-key
+      name: X-API-Key
+      value: {{API_KEY}}
+
+    $env:API_KEY = "replace-with-key"
+    java -jar target\zeroapi-1.0.0.jar run tests\api-key.zero
+
+Basic:
+
+    AUTH:
+      type: basic
+      username: {{API_USERNAME}}
+      password: {{API_PASSWORD}}
+
+    $env:API_USERNAME = "replace-with-username"
+    $env:API_PASSWORD = "replace-with-password"
+    java -jar target\zeroapi-1.0.0.jar run tests\basic.zero
+
+Bearer:
+
+    AUTH:
+      type: bearer
+      token: {{ACCESS_TOKEN}}
+
+    $env:ACCESS_TOKEN = "replace-with-access-token"
+    java -jar target\zeroapi-1.0.0.jar run tests\bearer.zero
+
+OAuth 2.0 client credentials:
+
+    AUTH:
+      type: oauth 2.0
+      grantType: client_credentials
+      tokenUrl: https://provider.example.com/oauth/token
+      clientId: {{OAUTH_CLIENT_ID}}
+      clientSecret: {{OAUTH_CLIENT_SECRET}}
+      scope: read:items
+
+    $env:OAUTH_CLIENT_ID = "replace-with-client-id"
+    $env:OAUTH_CLIENT_SECRET = "replace-with-client-secret"
+    java -jar target\zeroapi-1.0.0.jar run tests\client-credentials.zero
+
+This is machine-to-machine authentication. It does not authenticate GitHub
+GET /user.
+
+OAuth 2.0 refresh token:
+
+    AUTH:
+      type: oauth2
+      grantType: refresh_token
+      tokenUrl: https://provider.example.com/oauth/token
+      clientId: {{OAUTH_CLIENT_ID}}
+      clientSecret: {{OAUTH_CLIENT_SECRET}}
+      refreshToken: {{OAUTH_REFRESH_TOKEN}}
+      scope: read:items
+
+    $env:OAUTH_CLIENT_ID = "replace-with-client-id"
+    $env:OAUTH_CLIENT_SECRET = "replace-with-client-secret"
+    $env:OAUTH_REFRESH_TOKEN = "replace-with-refresh-token"
+    java -jar target\zeroapi-1.0.0.jar run tests\refresh-token.zero
+
+OAuth 2.0 authorization code:
+
+    AUTH:
+      type: oauth 2.0
+      grantType: authorization_code
+      tokenUrl: https://github.com/login/oauth/access_token
+      clientId: {{GITHUB_CLIENT_ID}}
+      clientSecret: {{GITHUB_CLIENT_SECRET}}
+      authorizationUrl: https://github.com/login/oauth/authorize
+      redirectUri: http://localhost:8080/callback
+      scope: read:user
+
+    $env:GITHUB_CLIENT_ID = "replace-with-client-id"
+    $env:GITHUB_CLIENT_SECRET = "replace-with-client-secret"
+    java -jar target\zeroapi-1.0.0.jar run tests\github-user.zero
+
+The browser opens after the localhost callback listener starts. The user must
+approve access, and the provider redirect URI must exactly match
+http://localhost:8080/callback. Optional PKCE is enabled with:
+
+    usePkce: true
+
+For a non-interactive run, provide code or authorizationCode instead of using
+the browser:
+
+    code: {{AUTHORIZATION_CODE}}
+
+Accepted OAuth type spellings are oauth, oauth2, and oauth 2.0. Accepted
+authorization URL spellings include authorizationUrl, authorizeUrl, and
+authUrl.
+
+Status and error handling:
+
+- Without Expected-Status, only HTTP 2xx responses pass.
+- HTTP 401 and 403 are failures and the response body is printed.
+- "Missing tokenUrl" means the OAuth token endpoint is absent.
+- "Missing clientId" means the client ID or its environment variable is absent.
+- "Missing refreshToken" is required for refresh_token.
+- "Missing authorizationUrl" is required for browser authorization_code flow.
+- Callback timeout means the browser, port 8080, or redirect URI is incorrect.
+- A GitHub GET /user 401 means no valid user access token was issued; client
+  credentials alone cannot access a user profile.

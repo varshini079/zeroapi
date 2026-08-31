@@ -1,0 +1,13 @@
+BASE_URL: https://api.example.com
+
+AUTH:
+  type: bearer
+  token: {{ACCESS_TOKEN}}
+
+REQUEST: get-user
+REQUEST-ID: get-user
+Method: GET
+URL: /users/42
+Headers:
+  Accept: application/json
+Expected-Status: 200

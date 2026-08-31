@@ -1,5 +1,6 @@
 package zeroapi.http;
 
+import zeroapi.json.JsonNode;
 import zeroapi.json.JsonParser;
 import java.net.http.*;
 import java.util.*;
@@ -70,6 +71,17 @@ public class HttpResponseData {
     public Object json() {
         try {
             return JsonParser.parse(body);
+        } catch (RuntimeException e) {
+            return null;
+        }
+    }
+
+    public JsonNode jsonNode() {
+        if (body == null || body.isBlank()) {
+            return null;
+        }
+        try {
+            return JsonNode.fromValue(JsonParser.parse(body));
         } catch (RuntimeException e) {
             return null;
         }

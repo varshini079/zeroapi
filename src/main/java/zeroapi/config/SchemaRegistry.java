@@ -1,9 +1,11 @@
 package zeroapi.config;
 
+import zeroapi.contract.ContractValidator;
 import zeroapi.json.JsonParser;
 import zeroapi.json.JsonWriter;
 import zeroapi.model.ApiTest;
 import zeroapi.model.ContractConfig;
+import zeroapi.model.ValidationError;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -17,25 +19,102 @@ public final class SchemaRegistry {
     }
 
     public static Path projectSchemasDir() {
-        return Path.of(System.getProperty("user.dir")).resolve("schemas");
+        return Path.of(System.getProperty("user.dir")).resolve(".zeroapi").resolve("schemas");
     }
 
     public static Path projectSchemaFile() {
         return projectSchemasDir().resolve("schemas.json");
     }
 
+    public static Path schemaFileForRequest(String requestId) {
+        String safeId = requestId == null ? "" : requestId.trim();
+        return projectSchemasDir().resolve(safeId + ".json");
+    }
+
+    public static boolean hasSchemaForRequest(String requestId) {
+        return requestId != null && !requestId.isBlank() && Files.isRegularFile(schemaFileForRequest(requestId));
+    }
+
+    public static Map<String, Object> loadSchemaForRequest(String requestId) throws IOException {
+        if (requestId == null || requestId.isBlank())
+            return null;
+        Path schemaFile = schemaFileForRequest(requestId);
+        if (!Files.isRegularFile(schemaFile))
+            return null;
+        return readJsonObjectOrEmpty(schemaFile, "Schema file is empty");
+    }
+
+    public static List<ValidationError> validateRequestBodySchema(ApiTest test) throws IOException {
+        if (test == null || test.getRequest() == null || test.getRequestId() == null || test.getRequestId().isBlank())
+            return List.of();
+        Path schemaFile = schemaFileForRequest(test.getRequestId());
+        if (!Files.isRegularFile(schemaFile)) {
+            System.out.println("[SCHEMA] Not found: " + schemaFile.getFileName());
+            System.out.println("[SKIP] Request body validation");
+            return List.of();
+        }
+        Object body = test.getRequest().getBody();
+        if (body == null) {
+            System.out.println("[SCHEMA] Found: " + schemaFile.getFileName() + ((ApiTest) schemaFile).getRequestId());
+            System.out.println("[SKIP] Request body validation");
+            return List.of();
+        }
+        Map<String, Object> schema = loadSchemaForRequest(test.getRequestId());
+        if (schema == null || schema.isEmpty()) {
+            System.out.println("[SCHEMA] Found: " + schemaFile.getFileName());
+            System.out.println("[SKIP] Request body validation");
+            return List.of();
+        }
+        System.out.println("[SCHEMA] Found: schemas/" + test.getRequestId() + ".json");
+        List<ValidationError> errors = ContractValidator.validateSchema(body, schema, "request.body");
+        if (errors.isEmpty()) {
+            System.out.println("[PASS] Request body validation");
+            return List.of();
+        }
+        System.out.println("[FAIL] Request body validation");
+        for (ValidationError error : errors) {
+            System.out.println(error.getMessage());
+            if (error.getExpected() != null || error.getActual() != null) {
+                System.out.println("Expected: " + error.getExpected());
+                System.out.println("Actual: " + error.getActual());
+            }
+        }
+        return errors;
+    }
+
     public static void addSchemaFile(Path inputFile) throws IOException {
+        addSchemaFile(inputFile, null);
+    }
+
+    public static void addSchemaFile(Path inputFile, String requestId) throws IOException {
         Path source = inputFile.toAbsolutePath().normalize();
         if (!Files.isRegularFile(source))
             throw new IOException("Schema file not found: " + source);
+        if (requestId != null && !requestId.isBlank()) {
+            Path target = schemaFileForRequest(requestId);
+            if (Files.isRegularFile(target))
+                throw new IOException("Schema already exists for request: " + requestId + "\n\nschemas/" + requestId + ".json");
+            Map<String, Object> schema = readJsonObjectOrEmpty(source, "Schema file is empty");
+            saveSchemaFile(target, schema);
+            return;
+        }
+        Map<String, Object> incoming = readJsonObjectOrEmpty(source, "Schema file is empty");
         Path targetDir = projectSchemasDir();
         Files.createDirectories(targetDir);
         Path target = targetDir.resolve("schemas.json");
         Map<String, Object> existing = load();
-        Map<String, Object> incoming = readJsonObjectOrEmpty(source, "Schema file is empty");
         existing.putAll(incoming);
         Files.writeString(target, JsonWriter.pretty(existing));
         System.out.println("Registered schema file: " + target);
+    }
+
+    public static void saveSchemaFile(Path targetFile, Map<String, Object> schema) throws IOException {
+        if (schema == null || schema.isEmpty())
+            throw new IllegalArgumentException("Schema is empty");
+        Path dir = targetFile.getParent();
+        if (dir != null)
+            Files.createDirectories(dir);
+        Files.writeString(targetFile, JsonWriter.pretty(schema));
     }
 
     public static Map<String, Object> load() throws IOException {
@@ -45,11 +124,16 @@ public final class SchemaRegistry {
         return readJsonObjectOrEmpty(p, "Registry file is empty");
     }
 
-    private static Map<String, Object> readJsonObjectOrEmpty(Path jsonFile, String emptyMessage) throws IOException {
+    public static Map<String, Object> readJsonObjectOrEmpty(Path jsonFile, String emptyMessage) throws IOException {
         String text = Files.readString(jsonFile);
         if (text == null || text.isBlank())
             throw new IOException(emptyMessage + ": " + jsonFile);
-        return JsonParser.parseObject(text);
+        Object parsed = JsonParser.parse(text);
+        if (!(parsed instanceof Map<?, ?> map))
+            throw new IOException("Unsupported schema format: " + jsonFile + ". Expected a JSON object.");
+        Map<String, Object> result = cast(map);
+        ensureSchemaShape(result, jsonFile);
+        return result;
     }
 
     public static void save(Map<String, Object> registry) throws IOException {
@@ -64,6 +148,8 @@ public final class SchemaRegistry {
             return;
         for (ApiTest test : tests) {
             if (test == null || test.getRequestId() == null || test.getRequestId().isBlank())
+                continue;
+            if (hasSchemaForRequest(test.getRequestId()))
                 continue;
             Object entry = registry.get(test.getRequestId());
             if (!(entry instanceof Map<?, ?> candidate))
@@ -116,28 +202,46 @@ public final class SchemaRegistry {
 
     public static void saveSchemaForRequest(String requestId, Map<String, Object> schema) throws IOException {
         if (requestId == null || requestId.isBlank())
-            throw new IllegalArgumentException("REQUEST-ID is required");
+            throw new IllegalArgumentException("Request ID is required");
         if (schema == null || schema.isEmpty())
             throw new IllegalArgumentException("Schema is empty for request: " + requestId);
-
-        Map<String, Object> registry = load();
-        Map<String, Object> entry = new LinkedHashMap<>();
-        if (isSchemaLike(schema)) {
-            entry.putAll(schema);
-        } else if (schema.containsKey("requestSchema") || schema.containsKey("responseSchema")) {
-            entry.putAll(schema);
-        } else {
-            entry.put("responseSchema", schema);
-        }
-        registry.put(requestId, entry);
-        save(registry);
+        Path target = schemaFileForRequest(requestId);
+        if (Files.isRegularFile(target))
+            throw new IOException("Schema already exists for request: " + requestId + "\n\nschemas/" + requestId + ".json");
+        saveSchemaFile(target, schema);
     }
 
-    private static Map<String, Object> cast(Map<?, ?> map) {
+    public static boolean removeSchemaForRequest(String requestId) throws IOException {
+        if (requestId == null || requestId.isBlank())
+            return false;
+        Path schemaFile = schemaFileForRequest(requestId);
+        if (!Files.isRegularFile(schemaFile))
+            return false;
+        Files.delete(schemaFile);
+        return true;
+    }
+
+    public static Map<String, Object> cast(Map<?, ?> map) {
         Map<String, Object> out = new LinkedHashMap<>();
         for (Map.Entry<?, ?> e : map.entrySet())
             out.put(String.valueOf(e.getKey()), e.getValue());
         return out;
+    }
+
+    public static void ensureSchemaShape(Map<String, Object> schema, Path jsonFile) throws IOException {
+        if (schema == null || schema.isEmpty())
+            throw new IOException("Schema file is empty: " + jsonFile);
+        boolean supported = schema.containsKey("type")
+                || schema.containsKey("properties")
+                || schema.containsKey("items")
+                || schema.containsKey("required")
+                || schema.containsKey("enum")
+                || schema.containsKey("allOf")
+                || schema.containsKey("anyOf")
+                || schema.containsKey("oneOf")
+                || schema.containsKey("$schema");
+        if (!supported)
+            throw new IOException("Unsupported schema format: " + jsonFile + ". Expected a JSON Schema object.");
     }
 
     private static boolean isSchemaLike(Map<?, ?> schemaEntry) {

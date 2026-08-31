@@ -1,0 +1,14 @@
+BASE_URL: https://jsonplaceholder.typicode.com
+
+REQUEST: patch-user
+REQUEST-ID: patch-user
+Method: PATCH
+URL: /users/1
+Headers:
+  Content-Type: application/json
+  Accept: application/json
+Body:
+{
+  "name": "Alice Patched"
+}
+Expected-Status: 200

@@ -23,7 +23,7 @@ public final class RefreshTokenFlow {
         if (tokenUrl == null || tokenUrl.isBlank())
             throw new IllegalArgumentException("Missing tokenUrl.");
 
-        String refreshToken = OAuthTokenProvider.resolveString(config, resolver, "refreshToken");
+        String refreshToken = OAuthTokenProvider.resolveString(config, resolver, "refreshToken", "refresh_token", "refresh-token");
         if (refreshToken == null || refreshToken.isBlank())
             throw new IllegalArgumentException("Missing refreshToken.");
 
@@ -49,7 +49,9 @@ public final class RefreshTokenFlow {
                     .POST(HttpRequest.BodyPublishers.ofString(OAuthTokenProvider.buildFormBody(form), StandardCharsets.UTF_8))
                     .build();
             HttpResponse<String> response = CLIENT.send(request, HttpResponse.BodyHandlers.ofString());
-            return OAuthTokenProvider.parseTokenResponse(response);
+            OAuthToken token = OAuthTokenProvider.parseTokenResponse(response);
+            OAuthTokenProvider.rememberRefreshToken(config, resolver, token.refreshToken());
+            return token;
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new IllegalStateException("OAuth refresh flow was interrupted.", e);

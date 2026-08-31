@@ -1,269 +1,344 @@
 # ZeroAPI
 
-ZeroAPI is a dependency-free API contract runner for Java 21. Runtime code uses
-only the JDK (`java.net.http`, no third-party libraries).
+ZeroAPI is a zero-dependency Java CLI for running API tests and validating API contracts.
 
-## Supported commands
+It runs on Java 21+ and supports two top-level commands:
 
-The CLI currently supports exactly two top-level commands: `run` and `schema`.
+- `run` to execute a test file, a `.zero` collection, a curl command, or a JSON test file
+- `schema` to add, generate, validate, or remove schemas
 
-```text
-zeroapi
-zeroapi run <file|curl-command> [--env file] [--request REQUEST-ID]
-zeroapi schema <test-file>
-zeroapi schema add <schemas.json>
-zeroapi schema generate <collection.zero> --request REQUEST-ID [--expected expected.json]
-```
+---
 
-Running the tool with no arguments prints the built-in usage summary above. The examples below show the same commands in the packaged `java -jar ...` form and the installed Windows launcher form.
+## Quick start
 
-## Build and run
+### Prerequisites
 
-```text
-mvn package
-java -jar target/zeroapi-1.0.0.jar run "curl -X GET https://api.restful-api.dev/objects/1"
-java -jar target/zeroapi-1.0.0.jar run tests/requests.curl
-# create the matching file first if needed, for example tests/user-test.json
-java -jar target/zeroapi-1.0.0.jar run tests/user.zero
-java -jar target/zeroapi-1.0.0.jar run tests/user-test.json
-java -jar target/zeroapi-1.0.0.jar run tests/users.json --env environments/dev.env
-java -jar target/zeroapi-1.0.0.jar run collection.zero
-java -jar target/zeroapi-1.0.0.jar run collection.zero --request request-3
-java -jar target/zeroapi-1.0.0.jar schema tests/user-test.json
-java -jar target/zeroapi-1.0.0.jar schema add schemas/schemas.json
-java -jar target/zeroapi-1.0.0.jar schema generate collection.zero --request request-3
-```
+- Java 21 or newer installed
+- A terminal such as PowerShell, Command Prompt, VS Code terminal, or Git Bash
 
-## Windows installation for third-party users
-
-ZeroAPI is distributed as a small Windows launcher directory:
-
-```text
-zeroapi/
-├── zeroapi.jar
-├── zeroapi.cmd
-└── README.md
-```
-
-Requirements:
-
-- Java 21 or newer installed and available on PATH
-- A folder such as `C:\tools\zeroapi` or any directory you control
-
-Build the distribution from the project root:
+Check Java:
 
 ```powershell
-mvn package
+java -version
 ```
 
-This creates the packaged jar in `target/zeroapi-1.0.0.jar` and copies it to the project root as `zeroapi.jar`.
+Build the project:
 
-Create a folder for the installed tool, for example:
+```powershell
+cd D:\java\javayt\zeroapi
+mvn package -DskipTests
+```
+
+Verify the jar exists:
+
+```powershell
+dir .\target
+```
+
+You should see a file like:
+
+```text
+target\zeroapi-1.0.0.jar
+```
+
+---
+
+## Run the app without installing it
+
+From the project root, run the jar directly:
+
+```powershell
+cd /d D:\java\javayt\zeroapi
+java -jar .\target\zeroapi-1.0.0.jar run .\tests\rfres1.zero
+```
+
+If you are in a different folder, use the full path:
+
+```powershell
+java -jar "D:\java\javayt\zeroapi\target\zeroapi-1.0.0.jar" run "D:\java\javayt\zeroapi\tests\refres.zero"
+```
+
+This is the safest method if you do not want to change your system PATH.
+
+---
+
+## Windows installation options
+
+### Option 1: Install as a local command using PATH
+
+Create a folder for the tool, for example:
 
 ```powershell
 New-Item -ItemType Directory -Force -Path "C:\tools\zeroapi" | Out-Null
 ```
 
-Copy these files into that folder:
+Copy the built jar and launcher into that folder:
 
 ```powershell
-Copy-Item .\zeroapi.jar "C:\tools\zeroapi\zeroapi.jar"
-Copy-Item .\zeroapi.cmd "C:\tools\zeroapi\zeroapi.cmd"
-Copy-Item .\README.md "C:\tools\zeroapi\README.md"
+Copy-Item "D:\java\javayt\zeroapi\target\zeroapi-1.0.0.jar" "C:\tools\zeroapi\zeroapi.jar"
+Copy-Item "D:\java\javayt\zeroapi\zeroapi.cmd" "C:\tools\zeroapi\zeroapi.cmd"
 ```
 
 Add the folder to your user PATH:
 
 ```powershell
+$env:Path = "$env:Path;C:\tools\zeroapi"
 [Environment]::SetEnvironmentVariable(
   "Path",
-  $env:Path + ";C:\tools\zeroapi",
+  [Environment]::GetEnvironmentVariable("Path", "User") + ";C:\tools\zeroapi",
   "User"
 )
 ```
 
-Open a new terminal window and verify the installation:
+Then open a new terminal and verify:
 
 ```powershell
 zeroapi
+Get-Command zeroapi
 ```
 
-After that, the command works from any directory, for example:
+Important:
 
-```powershell
-zeroapi run collection.zero
-zeroapi schema add schemas.json
+- The file must be named exactly `zeroapi.cmd`
+- It must live in the same directory that is on your PATH
+- The jar must also be in that same folder, named `zeroapi.jar`
+
+Example layout:
+
+```text
+C:\tools\zeroapi\
+├── zeroapi.cmd
+├── zeroapi.jar
+└── README.md
 ```
 
-The Windows launcher is intentionally simple:
+The launcher file should look like this:
 
 ```bat
 @echo off
 java -jar "%~dp0zeroapi.jar" %*
 ```
 
-This means users do not need to repeat the `java -jar zeroapi.jar ...` form each time. Once the directory is on PATH, they can invoke ZeroAPI directly as a normal command.
-## CLI commands
+That line is correct only if `zeroapi.jar` is in the same folder as `zeroapi.cmd`.
 
-ZeroAPI supports two main commands: `run` and `schema`. Schemas are stored directly in `schemas/schemas.json` without creating an extra editable intermediate file.
+---
 
-### Run command
+### Option 2: Add the project folder to PATH directly
 
-Execute API tests from files or inline curl commands.
+If you want to run ZeroAPI from the source folder without copying files:
 
-**Syntax:**
-```text
-zeroapi run <file|curl-command> [--env file] [--request REQUEST-ID]
+```powershell
+$env:Path = "$env:Path;D:\java\javayt\zeroapi"
+[Environment]::SetEnvironmentVariable(
+  "Path",
+  [Environment]::GetEnvironmentVariable("Path", "User") + ";D:\java\javayt\zeroapi",
+  "User"
+)
 ```
 
-**Options:**
-- `--env <file>` - Load environment variables from a file
-- `--request <REQUEST-ID>` - Run only a specific request from a collection
+Then start a new terminal and call:
 
-**Examples:**
-```bash
-# Run a single curl command
+```powershell
+cd /d D:\java\javayt\zeroapi
+zeroapi run .\tests\rfres1.zero
+```
+
+This works only if the project folder contains a runnable launcher file such as `zeroapi.cmd`.
+
+---
+
+### Option 3: Run with Java directly (no PATH changes)
+
+This is the simplest install for quick local use:
+
+```powershell
+cd /d D:\java\javayt\zeroapi
+java -jar .\target\zeroapi-1.0.0.jar run .\tests\rfres1.zero
+```
+
+If the jar is missing, build it first:
+
+```powershell
+mvn package -DskipTests
+```
+
+---
+
+## All available commands
+
+### `run`
+
+```text
+Usage: run <file|curl-command> [OPTIONS]
+
+Options:
+  --env <file>             : Load environment variables from a file
+  --request REQUEST-ID     : Run only a specific request by ID or name
+  --timeout <ms|30s|2m>    : Set timeout
+  --fail-fast              : Stop on first failure
+  --quiet / --silent        : Suppress verbose output
+  --verbose                : Show detailed output
+```
+
+Examples:
+
+```powershell
+zeroapi run .\tests\rfres1.zero
+zeroapi run .\tests\rfres1.zero --verbose
+zeroapi run .\tests\rfres1.zero --request req-1
 zeroapi run "curl -X GET https://api.example.com/users"
-
-# Run a collection file
-zeroapi run collection.zero
-
-# Run a specific request from a collection
-zeroapi run collection.zero --request request-3
-
-# Run with environment variables
-zeroapi run tests/users.json --env environments/dev.env
-
-# Run a curl file
-zeroapi run tests/requests.curl
-
-# Run a single test file
-zeroapi run tests/user-test.json
+zeroapi run .\tests\users.json --env .\environments\dev.env
 ```
 
-### Schema command
+Equivalent direct Java usage:
 
-Create or merge schema definitions in the project registry.
-
-#### Schema: add
-
-Add or merge a schema registry file into the project.
-
-**Syntax:**
-```text
-zeroapi schema add <schemas.json>
+```powershell
+java -jar .\target\zeroapi-1.0.0.jar run .\tests\rfres1.zero
 ```
 
-This lets users bring their own JSON schema files into the project registry. The file is merged into `schemas/schemas.json` using the request ID keys already defined inside the schema registry.
+---
 
-**Examples:**
-```bash
-# Merge a project schema registry file
-zeroapi schema add schemas/schemas.json
-
-# Merge a custom schema JSON file you already created
-zeroapi schema add my-custom-schemas.json
-
-# Merge a schema file from any other folder path
-zeroapi schema add C:/tools/schemas/api-contracts.json
-```
-
-If your file contains entries like `request-1`, `request-2`, or `user-create`, those keys are added or updated in the project registry. The next `zeroapi run ...` call will automatically apply the matching schemas to requests with the same request IDs.
-
-#### Schema: generate
-
-Infer a JSON Schema from a request body or expected payload and save it directly to `schemas/schemas.json` under the matching `REQUEST-ID`.
-
-**Syntax:**
-```text
-zeroapi schema generate <collection.zero> --request REQUEST-ID [--expected expected.json]
-```
-
-**Options:**
-- `--request <REQUEST-ID>` - Request ID to save the schema under (required)
-- `--expected <expected.json>` - Optional payload file to generate the schema from
-
-**Examples:**
-```bash
-# Use the request body from the selected request
-zeroapi schema generate collection.zero --request request-3
-
-# Use a specific expected payload file
-zeroapi schema generate collection.zero --request request-3 --expected expected.json
-```
-
-If `--expected` is not provided, ZeroAPI uses the selected request body (for example the JSON inside `data{}` or the request body field) to infer the schema.
-
-#### Schema: from a single test file
-
-Generate a schema directly from the body of one test file and print it. If the test has a request ID, it is also saved into `schemas/schemas.json`.
-
-**Syntax:**
-```text
-zeroapi schema <test-file>
-```
-
-**Example:**
-```bash
-zeroapi schema tests/user-test.json  
-```
-
-This keeps the flow simple: there is no separate editable `.zeroschema` file stage.
-
-## Multi-request `.zero` collection format
-
-Each request inside a collection can declare a unique `REQUEST-ID` and may optionally have a matching schema. Requests without a schema are still executed with the normal runtime checks such as expected status validation.
+### `schema`
 
 ```text
-BASE_URL: https://api.example.com
+Usage: schema <subcommand> [OPTIONS]
 
-REQUEST: request-1
-Method: GET
-URL: /users
-REQUEST-ID: request-1
-Expected-Status: 200
+Subcommands:
+  schema <test-file>
+  schema add <schema-file> [--request REQUEST-ID]
+  schema generate <collection.zero> --request REQUEST-ID
+  schema validate <collection.zero> [--request REQUEST-ID | --all]
+  schema remove --request REQUEST-ID
+```
 
-REQUEST: request-2
-REQUEST-ID: request-2
-Method: POST
-URL: /users
-Headers:
-  Content-Type: application/json
-Body: {"name":"Alice"}
-Expected-Status: 201
+Examples:
 
-REQUEST: request-3
-REQUEST-ID: request-3
-Method: GET
-URL: /users/42
-Expected-Status: 200
+```powershell
+zeroapi schema .\tests\user-test.json
+zeroapi schema add .\schemas\schemas.json
+zeroapi schema generate .\tests\user.zero --request request-3
+zeroapi schema validate .\tests\user.zero --request req-1
+zeroapi schema validate .\tests\user.zero --all
+zeroapi schema remove --request req-1
+```
+
+Equivalent direct Java usage:
+
+```powershell
+java -jar .\target\zeroapi-1.0.0.jar schema .\tests\user-test.json
+```
+
+---
+
+## Common Windows usage patterns
+
+### Run from project root
+
+```powershell
+cd /d D:\java\javayt\zeroapi
+zeroapi run .\tests\rfres1.zero
+```
+
+### Run from any folder after install
+
+```powershell
+zeroapi run "D:\java\javayt\zeroapi\tests\refres.zero"
+```
+
+### Run without a global launcher
+
+```powershell
+cd /d D:\java\javayt\zeroapi
+java -jar .\target\zeroapi-1.0.0.jar run .\tests\rfres1.zero
+```
+
+---
+
+## Create files in VS Code, Notepad, and Notepad++
+
+### VS Code
+
+```powershell
+code .\tests\my-api.zero
+```
+
+Or open the folder in VS Code and create a new file manually.
+
+### Notepad
+
+```powershell
+notepad .\tests\my-api.zero
+```
+
+### Notepad++
+
+```powershell
+"C:\Program Files\Notepad++\notepad++.exe" .\tests\my-api.zero
+```
+
+If Notepad++ is installed in a different folder, adjust the path accordingly.
+
+---
+
+## Troubleshooting
+
+### Error: Test file not found
+
+This usually means the file path is wrong or the requested file does not exist.
+
+Check the exact path:
+
+```powershell
+Get-ChildItem .\tests
+```
+
+Then run:
+
+```powershell
+zeroapi run .\tests\rfres1.zero
+```
+
+### `zeroapi` is not recognized
+
+Make sure the folder containing `zeroapi.cmd` is on your PATH, then open a new terminal and run:
+
+```powershell
+Get-Command zeroapi
+```
+
+### `java -jar ...` says file not found
+
+Make sure the jar exists:
+
+```powershell
+dir .\target
+```
+
+If it is missing, build it again:
+
+```powershell
+mvn package -DskipTests
+```
+
+---
+
+## Example project flow
+
+```powershell
+cd /d D:\java\javayt\zeroapi
+mvn package -DskipTests
+zeroapi run .\tests\rfres1.zero
+zeroapi schema .\tests\user-test.json
+```
+
+This is the shortest path for users who want to install ZeroAPI quickly on Windows and start running tests immediately.
+
+
 ```
 
 The generated contracts and shared schemas live under the project `schemas/` folder. The registry is keyed by `REQUEST-ID`, so a collection can mix request files with and without schemas without needing a separate file for each request.
 
-## Test file format
 
-```json
-{
-  "name": "get user",
-  "request": {
-    "method": "GET",
-    "url": "{{baseUrl}}/users/{id}",
-    "pathParams": {"id": "1"},
-    "queryParams": {"verbose": "true"},
-    "headers": {"Accept": "application/json"},
-    "auth": {"type": "bearer", "token": "{{token}}"}
-  },
-  "contract": {
-    "expectedStatus": 200,
-    "requiredHeaders": {"Accept": "application/json"},
-    "responseHeaders": {"Content-Type": "application/json"},
-    "responseSchema": {
-      "type": "object", "required": ["id"],
-      "properties": {"id": {"type": "integer"}}
-    }
-  }
-}
 ```
 
 `method` and `url` may also be at the top level. `body` can be any JSON value.

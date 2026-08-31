@@ -41,6 +41,8 @@ public final class EnvFileLoader {
             line = line.trim();
             if (line.isEmpty() || line.startsWith("#"))
                 continue;
+            if (line.startsWith("export "))
+                line = line.substring("export ".length()).trim();
             int i = line.indexOf('=');
             if (i < 1)
                 continue;

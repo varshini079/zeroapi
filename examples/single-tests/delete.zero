@@ -1,0 +1,7 @@
+BASE_URL: https://jsonplaceholder.typicode.com
+
+REQUEST: delete-user
+REQUEST-ID: delete-user
+Method: DELETE
+URL: /users/1
+Expected-Status: 200

@@ -6,6 +6,7 @@ public class ApiTest {
     private String name;
     private String requestId;
     private ApiRequest request;
+    private TimeoutConfig timeout;
     private ContractConfig contract = new ContractConfig();
     private Map<String, Object> assertions = new LinkedHashMap<>();
 
@@ -39,6 +40,22 @@ public class ApiTest {
 
     public void setRequest(ApiRequest r) {
         request = r;
+    }
+
+    public TimeoutConfig getTimeout() {
+        return timeout;
+    }
+
+    public void setTimeout(TimeoutConfig v) {
+        timeout = v;
+    }
+
+    public void setTimeout(String raw) {
+        if (raw == null || raw.isBlank()) {
+            timeout = null;
+            return;
+        }
+        timeout = TimeoutConfig.fromRaw(raw, "test");
     }
 
     public ContractConfig getContract() {

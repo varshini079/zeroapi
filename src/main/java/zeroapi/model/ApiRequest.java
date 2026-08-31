@@ -8,6 +8,7 @@ public class ApiRequest {
             pathParams = new LinkedHashMap<>();
     private Object body;
     private Map<String, Object> auth;
+    private TimeoutConfig timeout;
 
     public ApiRequest() {
     }
@@ -85,6 +86,34 @@ public class ApiRequest {
 
     public void setAuth(Map<String, Object> a) {
         auth = a;
+    }
+
+    public TimeoutConfig getTimeout() {
+        return timeout;
+    }
+
+    public void setTimeout(TimeoutConfig v) {
+        timeout = v;
+    }
+
+    public void setTimeout(String raw) {
+        if (raw == null || raw.isBlank()) {
+            timeout = null;
+            return;
+        }
+        timeout = TimeoutConfig.fromRaw(raw, "request");
+    }
+
+    public Long getTimeoutMillis() {
+        return timeout == null ? null : timeout.getTimeoutMillis();
+    }
+
+    public void setTimeoutMillis(Long v) {
+        if (v == null) {
+            timeout = null;
+        } else {
+            timeout = TimeoutConfig.fromMillis(v);
+        }
     }
 
     public ApiRequest header(String k, String v) {

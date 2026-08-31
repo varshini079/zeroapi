@@ -26,14 +26,8 @@ public class OAuthAuthHandler implements AuthHandler {
             );
         }
 
-    System.out.println("OAuth access token obtained successfully.");
-
     request.header("Authorization", "Bearer " + token);
 }
-    // @Override
-    // public void apply(HttpRequest.Builder request) {
-    //     request.header("Authorization", "Bearer " + OAuthTokenProvider.resolveAccessToken(config, resolver));
-    // }
 
     @Override
     public void apply(Map<String, String> headers) {

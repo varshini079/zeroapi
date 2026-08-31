@@ -65,6 +65,33 @@ public abstract class JsonNode {
         return this instanceof ArrayNode array ? array.values : null;
     }
 
+    /** Returns a direct property from an object node. */
+    public JsonNode get(String field) {
+        if (field == null || !(this instanceof ObjectNode object)) {
+            return null;
+        }
+        return object.values.get(field);
+    }
+
+    /** Returns a nested property using dot notation, such as "user.profile.name". */
+    public JsonNode path(String path) {
+        if (path == null || path.isBlank()) {
+            return null;
+        }
+
+        JsonNode current = this;
+        for (String part : path.split("\\.")) {
+            if (part == null || part.isEmpty()) {
+                continue;
+            }
+            if (current == null || !(current instanceof ObjectNode object)) {
+                return null;
+            }
+            current = object.values.get(part);
+        }
+        return current;
+    }
+
     /** Simple object node. */
     public static final class ObjectNode extends JsonNode {
         private final Map<String, JsonNode> values = new LinkedHashMap<>();

@@ -12,16 +12,14 @@ public class VariableResolver {
     }
 
     public VariableResolver(Map<String, String> vars) {
-        this();
-        if (vars != null)
-            values.putAll(vars);
+        this(vars, true);
     }
 
     public VariableResolver(Map<String, String> vars, boolean includeSystem) {
-        if (includeSystem)
-            values.putAll(System.getenv());
         if (vars != null)
             values.putAll(vars);
+        if (includeSystem)
+            values.putAll(System.getenv());
     }
 
     public void put(String k, String v) {
@@ -32,6 +30,13 @@ public class VariableResolver {
         return Collections.unmodifiableMap(values);
     }
 
+    private String lookup(String key) {
+        String value = values.get(key);
+        if (value != null)
+            return value;
+        return System.getenv(key);
+    }
+
     public String resolve(String s) {
         if (s == null)
             return null;
@@ -39,11 +44,11 @@ public class VariableResolver {
         StringBuffer b = new StringBuffer();
         while (m.find()) {
             String key = m.group(1) != null ? m.group(1) : m.group(2);
-            String v = values.get(key);
-            if (v == null)
-                v = System.getenv(key);
-            if (v == null)
-                v = m.group(0);
+            String v = lookup(key);
+            if (v == null) {
+                throw new IllegalArgumentException(
+                        "Environment variable '" + key + "' is not defined. Checked: system environment and .env file.");
+            }
             m.appendReplacement(b, Matcher.quoteReplacement(v));
         }
         m.appendTail(b);

@@ -1,6 +1,5 @@
 package zeroapi.auth;
 
-import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 import zeroapi.environment.VariableResolver;
 import java.awt.Desktop;
@@ -69,7 +68,9 @@ public final class AuthorizationCodeFlow {
                     .POST(HttpRequest.BodyPublishers.ofString(OAuthTokenProvider.buildFormBody(form), StandardCharsets.UTF_8))
                     .build();
             HttpResponse<String> response = CLIENT.send(request, HttpResponse.BodyHandlers.ofString());
-            return OAuthTokenProvider.parseTokenResponse(response);
+            OAuthToken token = OAuthTokenProvider.parseTokenResponse(response);
+            OAuthTokenProvider.rememberRefreshToken(config, resolver, token.refreshToken());
+            return token;
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new IllegalStateException("OAuth authorization code flow was interrupted.", e);
@@ -112,97 +113,96 @@ public final class AuthorizationCodeFlow {
         return waitForAuthorizationCode(redirectUri, state, authUrl.toString());
     }
 
-    // private static void openBrowser(String url) {
-    //     try {
-    //         if (Desktop.isDesktopSupported()) {
-    //             Desktop.getDesktop().browse(URI.create(url));
-    //             return;
-    //         }
-    //         throw new IllegalStateException("Desktop browser support is unavailable on this platform.");
-    //     } catch (Exception e) {
-    //         throw new IllegalStateException("Unable to open the browser for OAuth authorization. Open the URL manually: " + url, e);
-    //     }
-    // }
-    private static void openBrowser(String url) {
-        try {
-            if (Desktop.isDesktopSupported()) {
-                Desktop.getDesktop().browse(URI.create(url));
-                return;
-            }
-            throw new IllegalStateException("Desktop browser support is unavailable on this platform.");
-        } catch (Exception e) {
-            throw new IllegalStateException("Unable to open the browser for OAuth authorization. Open the URL manually: " + url, e);
+private static void openBrowser(String url) {
+    System.out.println("[OAuth DEBUG] Opening authorization page in the browser.");
+    try {
+        if (Desktop.isDesktopSupported()) {
+            Desktop.getDesktop().browse(URI.create(url));
+            return;
         }
+        throw new IllegalStateException("Desktop browser support is unavailable on this platform.");
+    } catch (Exception e) {
+        throw new IllegalStateException("Unable to open the browser for OAuth authorization. Open the URL manually: " + url, e);
     }
+}
 
-    private static String waitForAuthorizationCode(String redirectUri, String state, String authorizationUrl) {
-        URI redirect = URI.create(redirectUri);
-        String host = redirect.getHost() == null ? "localhost" : redirect.getHost();
-        int port = redirect.getPort() >= 0 ? redirect.getPort() : ("https".equalsIgnoreCase(redirect.getScheme()) ? 443 : 80);
-        String path = redirect.getPath() == null || redirect.getPath().isBlank() ? "/" : redirect.getPath();
+private static String waitForAuthorizationCode(String redirectUri, String state, String authorizationUrl) {
+    URI redirect = URI.create(redirectUri);
+    String host = redirect.getHost() == null ? "localhost" : redirect.getHost();
+    int port = redirect.getPort() >= 0 ? redirect.getPort() : ("https".equalsIgnoreCase(redirect.getScheme()) ? 443 : 80);
+    String path = redirect.getPath() == null || redirect.getPath().isBlank() ? "/" : redirect.getPath();
 
-        try {
-            HttpServer server = HttpServer.create(new InetSocketAddress(host, port), 0);
-            final String[] codeHolder = new String[1];
-            final String[] errorHolder = new String[1];
+    try {
+        HttpServer server = HttpServer.create(new InetSocketAddress(host, port), 0);
+        System.out.println("[OAuth DEBUG] Callback listener started on " + host + ":" + port + path + ".");
+        final String[] codeHolder = new String[1];
+        final String[] errorHolder = new String[1];
 
-            server.createContext(path, exchange -> {
-                String query = exchange.getRequestURI().getRawQuery();
-                String code = null;
-                String receivedState = null;
-                String error = null;
-                if (query != null && !query.isBlank()) {
-                    for (String part : query.split("&")) {
-                        if (part == null || part.isBlank())
-                            continue;
-                        String[] pair = part.split("=", 2);
-                        String name = pair[0];
-                        String value = pair.length > 1 ? java.net.URLDecoder.decode(pair[1], StandardCharsets.UTF_8) : "";
-                        if ("code".equals(name))
-                            code = value;
-                        else if ("state".equals(name))
-                            receivedState = value;
-                        else if ("error".equals(name))
-                            error = value;
-                    }
+        server.createContext(path, exchange -> {
+            String query = exchange.getRequestURI().getRawQuery();
+            System.out.println("[OAuth DEBUG] OAuth callback received.");
+
+            String code = null;
+            String receivedState = null;
+            String error = null;
+            if (query != null && !query.isBlank()) {
+                for (String part : query.split("&")) {
+                    if (part == null || part.isBlank())
+                        continue;
+                    String[] pair = part.split("=", 2);
+                    String name = pair[0];
+                    String value = pair.length > 1 ? java.net.URLDecoder.decode(pair[1], StandardCharsets.UTF_8) : "";
+                    if ("code".equals(name))
+                        code = value;
+                    else if ("state".equals(name))
+                        receivedState = value;
+                    else if ("error".equals(name))
+                        error = value;
                 }
-                if (code != null && (state == null || state.isBlank() || state.equals(receivedState))) {
-                    codeHolder[0] = code;
-                } else if (error != null) {
-                    errorHolder[0] = error;
-                }
-
-                byte[] response = "Authorization complete. You may close this window.".getBytes(StandardCharsets.UTF_8);
-                exchange.getResponseHeaders().add("Content-Type", "text/plain; charset=UTF-8");
-                exchange.sendResponseHeaders(200, response.length);
-                try (OutputStream os = exchange.getResponseBody()) {
-                    os.write(response);
-                }
-            });
-
-            server.start();
-            openBrowser(authorizationUrl);
-            for (int i = 0; i < 300; i++) {
-                if (codeHolder[0] != null || errorHolder[0] != null) {
-                    server.stop(0);
-                    break;
-                }
-                Thread.sleep(100L);
             }
-            server.stop(0);
 
-            if (errorHolder[0] != null)
-                throw new IllegalStateException("OAuth authorization was denied: " + errorHolder[0]);
-            if (codeHolder[0] == null || codeHolder[0].isBlank())
-                throw new IllegalStateException("No authorization code was received before the browser callback timed out.");
-            return codeHolder[0];
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            throw new IllegalStateException("OAuth authorization flow was interrupted while waiting for the browser callback.", e);
-        } catch (IllegalStateException e) {
-            throw e;
-        } catch (Exception e) {
-            throw new IllegalStateException("Unable to capture the OAuth callback from the browser.", e);
+            if (code != null && (state == null || state.isBlank() || state.equals(receivedState))) {
+                codeHolder[0] = code;
+            } else if (error != null) {
+                errorHolder[0] = error;
+            }
+
+            byte[] response = "Authorization complete. You may close this window.".getBytes(StandardCharsets.UTF_8);
+            exchange.getResponseHeaders().add("Content-Type", "text/plain; charset=UTF-8");
+            exchange.sendResponseHeaders(200, response.length);
+            try (OutputStream os = exchange.getResponseBody()) {
+                os.write(response);
+            }
+        });
+
+        server.start();
+        openBrowser(authorizationUrl);
+
+        for (int i = 0; i < 300; i++) {
+            if (codeHolder[0] != null || errorHolder[0] != null) {
+                server.stop(0);
+                break;
+            }
+            Thread.sleep(100L);
         }
+
+        server.stop(0);
+
+        if (errorHolder[0] != null)
+            throw new IllegalStateException("OAuth authorization was denied: " + errorHolder[0]);
+        if (codeHolder[0] == null || codeHolder[0].isBlank()) {
+            System.out.println("[OAuth DEBUG] OAuth callback timed out.");
+            throw new IllegalStateException("No authorization code was received before the browser callback timed out.");
+        }
+        System.out.println("[OAuth DEBUG] OAuth authorization completed.");
+        return codeHolder[0];
+    } catch (InterruptedException e) {
+        Thread.currentThread().interrupt();
+        throw new IllegalStateException("OAuth authorization flow was interrupted while waiting for the browser callback.", e);
+    } catch (IllegalStateException e) {
+        throw e;
+    } catch (Exception e) {
+        throw new IllegalStateException("Unable to capture the OAuth callback from the browser.", e);
     }
+}
 }

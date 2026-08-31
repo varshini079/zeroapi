@@ -1,0 +1,14 @@
+BASE_URL: https://api.example.com
+
+AUTH:
+  type: apikey
+  name: X-API-Key
+  value: {{API_KEY}}
+
+REQUEST: list-users
+REQUEST-ID: list-users
+Method: GET
+URL: /users
+Headers:
+  Accept: application/json
+Expected-Status: 200

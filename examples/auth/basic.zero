@@ -1,0 +1,12 @@
+BASE_URL: https://api.example.com
+
+AUTH:
+  type: basic
+  username: {{API_USERNAME}}
+  password: {{API_PASSWORD}}
+
+REQUEST: get-profile
+REQUEST-ID: get-profile
+Method: GET
+URL: /profile
+Expected-Status: 200
