@@ -1,0 +1,8 @@
+$ mvn -q dependency:tree
+
+[INFO] Scanning for projects...
+[INFO] -----------------------< com.zeroapi:zeroapi >-----------------------
+[INFO] Building zeroapi 1.0.0
+[INFO] ------------------------------------------------------------------------
+[INFO] BUILD SUCCESS
+[INFO] No dependencies found.

@@ -1,0 +1,16 @@
+MVN ?= mvn
+JAVA ?= java
+
+.PHONY: build run test clean
+
+build:
+    $(MVN) -q -DskipTests package
+
+run:
+    $(JAVA) -jar target/zeroapi-1.0.0.jar run tests/rfres1.zero
+
+test:
+    $(MVN) -q test
+
+clean:
+    rm -rf target
